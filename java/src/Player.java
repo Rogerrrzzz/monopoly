@@ -32,16 +32,13 @@ public class Player {
     }
 
     public int getPropertyCount() {
-        int count = 0;
-        for (BaseProperty property : properties) {
-            if (property.getOwnerId() == id) {
-                count++;
-            }
-        }
-        for (PropertyGroup group : propertyGroups) {
-            count += group.getOwnedPropertyCount(id);
-        }
-        return count;
+        int ownedProperties = (int) properties.stream()
+                .filter(property -> property.getOwnerId() == this.id)
+                .count();
+        int ownedInGroups = propertyGroups.stream()
+                .mapToInt(group -> group.getOwnedPropertyCount(this.id))
+                .sum();
+        return ownedProperties + ownedInGroups;
     }
 
     public void setId(int id) {
@@ -87,14 +84,7 @@ public class Player {
         pay(property.getPrice());
         property.assignOwner(id);
         // Учитываем именно объект недвижимости, а не равенство его данных
-        boolean alreadyStored = false;
-        for (BaseProperty stored : properties) {
-            if (stored == property) {
-                alreadyStored = true;
-                break;
-            }
-        }
-        if (!alreadyStored) {
+        if (properties.stream().noneMatch(stored -> stored == property)) {
             properties.add(property);
         }
         System.out.println("Игрок " + name + " купил недвижимость " + property.getName()
