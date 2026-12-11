@@ -2,6 +2,7 @@
 
 #include "game_rule_error.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <limits>
 
@@ -28,17 +29,13 @@ Player::~Player() noexcept
 
 std::size_t Player::GetPropertyCount() const
 {
-    std::size_t count = 0;
-    for (std::size_t i = 0; i < m_properties.size(); ++i)
+    const auto ownedCount = std::ranges::count_if(m_properties, [this](const auto& stored)
     {
-        if (std::shared_ptr<BaseProperty> property = m_properties[i].lock())
-        {
-            if (property->GetOwnerId() == m_id)
-            {
-                ++count;
-            }
-        }
-    }
+        const auto property = stored.lock();
+        return property && property->GetOwnerId() == m_id;
+    });
+
+    auto count = static_cast<std::size_t>(ownedCount);
     for (std::size_t i = 0; i < m_propertyGroups.size(); ++i)
     {
         if (std::shared_ptr<PropertyGroup> group = m_propertyGroups[i].lock())
@@ -88,15 +85,10 @@ void Player::BuyProperty(const std::shared_ptr<BaseProperty>& property)
                              std::to_string(property->GetOwnerId()) };
     }
 
-    bool alreadyStored = false;
-    for (const auto& stored : m_properties)
+    const bool alreadyStored = std::ranges::any_of(m_properties, [&property](const auto& stored)
     {
-        if (stored.lock() == property)
-        {
-            alreadyStored = true;
-            break;
-        }
-    }
+        return stored.lock() == property;
+    });
     if (!alreadyStored)
     {
         // Возможное выделение памяти выполняется до списания денег
@@ -118,15 +110,10 @@ void Player::BuyProperty(const std::shared_ptr<PropertyGroup>& group, std::size_
     {
         throw GameRuleError{ "Группа не указана" };
     }
-    bool alreadyStored = false;
-    for (const auto& stored : m_propertyGroups)
+    const bool alreadyStored = std::ranges::any_of(m_propertyGroups, [&group](const auto& stored)
     {
-        if (stored.lock() == group)
-        {
-            alreadyStored = true;
-            break;
-        }
-    }
+        return stored.lock() == group;
+    });
     if (!alreadyStored)
     {
         m_propertyGroups.reserve(m_propertyGroups.size() + 1);
