@@ -4,7 +4,7 @@
 #include "i_rentable.hpp"
 
 #include <concepts>
-#include <memory>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
@@ -16,15 +16,15 @@ template <typename T>
 class RentCalculator
 {
 private:
-    std::unique_ptr<IRentPolicy> m_policy{};
+    std::function<int(int)> m_policy;
 
 public:
-    explicit RentCalculator(std::unique_ptr<IRentPolicy> policy)
+    explicit RentCalculator(std::function<int(int)> policy)
     {
         SetPolicy(std::move(policy));
     }
 
-    void SetPolicy(std::unique_ptr<IRentPolicy> policy)
+    void SetPolicy(std::function<int(int)> policy)
     {
         if (!policy)
         {
@@ -35,7 +35,7 @@ public:
 
     [[nodiscard]] int Calculate(const T& property) const
     {
-        return Calculate(property, *m_policy);
+        return m_policy(property.CalcRent());
     }
 
     // Правило только для этого расчёта
@@ -48,7 +48,7 @@ public:
         requires std::derived_from<U, IRentable>
     [[nodiscard]] long long CalculateTotal(const T& first, const U& second) const
     {
-        return static_cast<long long>(Calculate(first)) + m_policy->Apply(second.CalcRent());
+        return static_cast<long long>(Calculate(first)) + m_policy(second.CalcRent());
     }
 };
 

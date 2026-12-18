@@ -3,7 +3,9 @@
 #include "game_rule_error.hpp"
 #include "player.hpp"
 
+#include <algorithm>
 #include <iostream>
+#include <ranges>
 
 namespace monopoly
 {
@@ -62,15 +64,11 @@ void PropertyGroup::BuyProperty(std::size_t index, Player& player)
 
 std::size_t PropertyGroup::GetOwnedPropertyCount(int playerId) const
 {
-    std::size_t count = 0;
-    for (std::size_t i = 0; i < m_properties.size(); ++i)
+    const auto count = std::ranges::count_if(m_properties, [playerId](const Property& property)
     {
-        if (m_properties[i].IsOwned() && m_properties[i].GetOwnerId() == playerId)
-        {
-            ++count;
-        }
-    }
-    return count;
+        return property.IsOwned() && property.GetOwnerId() == playerId;
+    });
+    return static_cast<std::size_t>(count);
 }
 
 bool PropertyGroup::IsFullyOwnedBy(int playerId) const
@@ -132,13 +130,14 @@ void PropertyGroup::PrintInfo() const
 
 void PropertyGroup::PrintOwnedProperties(int playerId) const
 {
-    for (std::size_t i = 0; i < m_properties.size(); ++i)
+    auto ownedProperties = m_properties | std::views::filter([playerId](const Property& property)
     {
-        if (m_properties[i].IsOwned() && m_properties[i].GetOwnerId() == playerId)
-        {
-            std::cout << "  - ";
-            m_properties[i].PrintInfo();
-        }
+        return property.IsOwned() && property.GetOwnerId() == playerId;
+    });
+    for (const Property& property : ownedProperties)
+    {
+        std::cout << "  - ";
+        property.PrintInfo();
     }
 }
 
