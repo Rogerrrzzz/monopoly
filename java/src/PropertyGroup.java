@@ -60,13 +60,9 @@ public class PropertyGroup {
     }
 
     public int getOwnedPropertyCount(int playerId) {
-        int count = 0;
-        for (Property property : properties) {
-            if (property.isOwned() && property.getOwnerId() == playerId) {
-                count++;
-            }
-        }
-        return count;
+        return (int) properties.stream()
+                .filter(property -> property.isOwned() && property.getOwnerId() == playerId)
+                .count();
     }
 
     public boolean isFullyOwnedBy(int playerId) {
@@ -122,11 +118,9 @@ public class PropertyGroup {
 
     String describeOwnedProperties(int playerId) {
         StringBuilder info = new StringBuilder();
-        for (Property property : properties) {
-            if (property.isOwned() && property.getOwnerId() == playerId) {
-                info.append(System.lineSeparator()).append("  - ").append(property);
-            }
-        }
+        properties.stream()
+                .filter(property -> property.isOwned() && property.getOwnerId() == playerId)
+                .forEach(property -> info.append(System.lineSeparator()).append("  - ").append(property));
         return info.toString();
     }
 

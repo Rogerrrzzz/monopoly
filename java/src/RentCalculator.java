@@ -1,11 +1,13 @@
-public final class RentCalculator<T extends Rentable> {
-    private RentPolicy policy;
+import java.util.function.Function;
 
-    public RentCalculator(RentPolicy policy) {
+public final class RentCalculator<T extends Rentable> {
+    private Function<Integer, Integer> policy;
+
+    public RentCalculator(Function<Integer, Integer> policy) {
         setPolicy(policy);
     }
 
-    public void setPolicy(RentPolicy policy) {
+    public void setPolicy(Function<Integer, Integer> policy) {
         if (policy == null) {
             throw new IllegalArgumentException("Правило расчёта аренды не задано");
         }
@@ -13,7 +15,7 @@ public final class RentCalculator<T extends Rentable> {
     }
 
     public int calculate(T property) {
-        return calculate(property, policy);
+        return policy.apply(property.calcRent());
     }
 
     // Разовое правило доступно коду из того же пакета

@@ -17,13 +17,13 @@
 
 ## Java: сборка и запуск
 
-Требуется JDK 17 или новее. Команды `javac` и `java` должны быть доступны в терминале.
+Требуется JDK 21 или новее. Команды `javac` и `java` должны относиться к этой версии JDK.
 
 Из корня проекта выполните:
 
 ```bash
 cd java
-javac -encoding UTF-8 -d out src/*.java
+javac --release 21 -encoding UTF-8 -d out src/*.java
 java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" -cp out Main
 ```
 
