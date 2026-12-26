@@ -1,220 +1,73 @@
 ﻿#include "base_property.hpp"
 
-#include "game_rule_error.hpp"
+#include "bank.hpp"
+#include "game.hpp"
 #include "player.hpp"
-
-#include <iostream>
-#include <utility>
 
 namespace monopoly
 {
 
-BaseProperty::BaseProperty()
-    : m_info{ std::make_shared<PropertyInfo>("Без названия", 0, 0) }
+BaseProperty::BaseProperty(std::string_view name, Money price)
+    : BaseCell{ name }
+    , m_price{ price }
 {
-    ++m_createdCount;
-    std::cout << "[BaseProperty] Конструктор по умолчанию" << std::endl;
 }
 
-BaseProperty::BaseProperty(std::string_view name, int price, int baseRent)
-    : m_info{ std::make_shared<PropertyInfo>(name, price, baseRent) }
+void BaseProperty::OnLand(Game& game)
 {
-    ++m_createdCount;
-    std::cout << "[BaseProperty] Конструктор с параметрами: " << GetName() << std::endl;
+    game.VisitProperty(*this);
 }
 
-BaseProperty::BaseProperty(const BaseProperty& other)
-    : m_info{ other.m_info ? std::make_shared<PropertyInfo>(*other.m_info) : nullptr }
-    , m_ownerId{ other.m_ownerId }
-    , m_isMortgaged{ other.m_isMortgaged }
+Money BaseProperty::GetMortgageValue() const
 {
-    ++m_createdCount;
-    std::cout << "[BaseProperty] Конструктор копирования (глубокая копия): " << GetName() << std::endl;
+    return Money{ m_price.Value() / 2 };
 }
 
-BaseProperty::BaseProperty(BaseProperty&& other) noexcept
-    : m_info{ std::move(other.m_info) }
-    , m_ownerId{ other.m_ownerId }
-    , m_isMortgaged{ other.m_isMortgaged }
+Money BaseProperty::GetRedeemCost() const
 {
-    other.m_ownerId = BANK_OWNER_ID;
-    other.m_isMortgaged = false;
-    ++m_createdCount;
-    std::cout << "[BaseProperty] Конструктор перемещения: " << GetName() << std::endl;
+    return Money{ GetMortgageValue().Value() * 110 / 100 };
 }
 
-BaseProperty& BaseProperty::operator=(const BaseProperty& other)
+bool BaseProperty::Buy(Player& buyer, const Bank& bank)
 {
-    if (this == &other)
+    if (!IsAvailable() || !bank.Collect(buyer, m_price))
     {
-        return *this;
+        return false;
     }
-    std::shared_ptr<PropertyInfo> info = other.m_info ? std::make_shared<PropertyInfo>(*other.m_info) : nullptr;
-    m_info = std::move(info);
-    m_ownerId = other.m_ownerId;
-    m_isMortgaged = other.m_isMortgaged;
-    std::cout << "[BaseProperty] Присваивание копированием: " << GetName() << std::endl;
-    return *this;
+    m_owner = &buyer;
+    return true;
 }
 
-BaseProperty& BaseProperty::operator=(BaseProperty&& other) noexcept
+bool BaseProperty::CanMortgage() const
 {
-    if (this == &other)
+    return m_owner && !m_mortgaged;
+}
+
+bool BaseProperty::Mortgage(Player& player, const Bank& bank)
+{
+    if (m_owner != &player || !CanMortgage())
     {
-        return *this;
+        return false;
     }
-    m_info = std::move(other.m_info);
-    m_ownerId = other.m_ownerId;
-    m_isMortgaged = other.m_isMortgaged;
-    other.m_ownerId = BANK_OWNER_ID;
-    other.m_isMortgaged = false;
-    std::cout << "[BaseProperty] Присваивание перемещением: " << GetName() << std::endl;
-    return *this;
+    bank.Pay(player, GetMortgageValue());
+    m_mortgaged = true;
+    return true;
 }
 
-BaseProperty::~BaseProperty() noexcept
+bool BaseProperty::Redeem(Player& player, const Bank& bank)
 {
-    std::cout << "[BaseProperty] Деструктор: " << GetName() << std::endl;
-}
-
-std::string_view BaseProperty::GetName() const
-{
-    return m_info ? m_info->GetName() : "Перемещённый объект";
-}
-
-int BaseProperty::GetPrice() const
-{
-    return m_info ? m_info->GetPrice() : 0;
-}
-
-int BaseProperty::GetBaseRent() const
-{
-    return m_info ? m_info->GetBaseRent() : 0;
-}
-
-int BaseProperty::GetOwnerId() const
-{
-    return m_ownerId;
-}
-
-bool BaseProperty::IsOwned() const
-{
-    return m_ownerId != BANK_OWNER_ID;
-}
-
-bool BaseProperty::IsMortgaged() const
-{
-    return m_isMortgaged;
-}
-
-int BaseProperty::GetMortgageValue() const
-{
-    return GetPrice() / 2;
-}
-
-int BaseProperty::GetRedeemCost() const
-{
-    return static_cast<int>(GetMortgageValue() * 11LL / 10);
-}
-
-void BaseProperty::Rename(std::string_view name)
-{
-    if (!m_info)
+    if (m_owner != &player || !m_mortgaged || !bank.Collect(player, GetRedeemCost()))
     {
-        m_info = std::make_shared<PropertyInfo>(name, 0, 0);
+        return false;
     }
-    else
-    {
-        m_info->SetName(name);
-    }
-}
-
-void BaseProperty::SetBaseRent(int baseRent)
-{
-    if (!m_info)
-    {
-        m_info = std::make_shared<PropertyInfo>("Без названия", 0, baseRent);
-    }
-    else
-    {
-        m_info->SetBaseRent(baseRent);
-    }
-}
-
-void BaseProperty::AssignOwner(int playerId)
-{
-    if (playerId <= 0)
-    {
-        throw GameRuleError{ "Идентификатор владельца должен быть положительным" };
-    }
-    if (IsOwned())
-    {
-        throw GameRuleError{ "Недвижимость уже принадлежит игроку " + std::to_string(m_ownerId) };
-    }
-    m_ownerId = playerId;
-}
-
-void BaseProperty::Mortgage()
-{
-    if (m_isMortgaged)
-    {
-        throw GameRuleError{ "Недвижимость уже находится в залоге" };
-    }
-    m_isMortgaged = true;
-}
-
-void BaseProperty::Redeem()
-{
-    if (!m_isMortgaged)
-    {
-        throw GameRuleError{ "Недвижимость не находится в залоге" };
-    }
-    m_isMortgaged = false;
+    m_mortgaged = false;
+    return true;
 }
 
 void BaseProperty::ReturnToBank()
 {
-    m_ownerId = BANK_OWNER_ID;
-    m_isMortgaged = false;
-}
-
-std::string BaseProperty::Header() const
-{
-    const std::string owner = IsOwned() ? "игрок " + std::to_string(m_ownerId) : "банк";
-    return "\"" + std::string(GetName()) + "\": цена " + std::to_string(GetPrice()) + ", владелец - " + owner +
-           (m_isMortgaged ? ", в залоге" : "");
-}
-
-std::string BaseProperty::Describe() const
-{
-    return Header() + ", аренда " + std::to_string(CalcRent());
-}
-
-void BaseProperty::CopySharedStateTo(BaseProperty& target) const
-{
-    target.m_info = m_info;
-    target.m_ownerId = m_ownerId;
-    target.m_isMortgaged = m_isMortgaged;
-}
-
-void BaseProperty::PrintInfo() const
-{
-    std::cout << *this << std::endl;
-}
-
-void BaseProperty::ShowTo(const Player& player) const
-{
-    player.ReportProperty(*this);
-}
-
-int BaseProperty::GetCreatedCount()
-{
-    return m_createdCount;
-}
-
-std::ostream& operator<<(std::ostream& out, const BaseProperty& property)
-{
-    return out << property.Describe();
+    m_owner = nullptr;
+    m_mortgaged = false;
 }
 
 } // namespace monopoly

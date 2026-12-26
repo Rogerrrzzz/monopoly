@@ -1,5 +1,7 @@
 #include "property_action.hpp"
 
+#include "console.hpp"
+
 #include <iostream>
 
 namespace monopoly
@@ -21,17 +23,20 @@ void PrintAction(const PropertyAction& action)
     std::visit(ActionVisitor{
         [](const Purchase& purchase)
         {
-            std::cout << "[Покупка] Игрок " << purchase.playerId << ", " << purchase.propertyName
+            std::cout << "[Покупка] Игрок " << console::PlayerNumber(purchase.playerId)
+                      << ", " << purchase.propertyName
                       << ", цена " << purchase.price << std::endl;
         },
         [](const RentPayment& payment)
         {
-            std::cout << "[Аренда] Игрок " << payment.payerId << " заплатил игроку " << payment.ownerId
+            std::cout << "[Аренда] Игрок " << console::PlayerNumber(payment.payerId)
+                      << " заплатил игроку " << console::PlayerNumber(payment.ownerId)
                       << ": " << payment.amount << std::endl;
         },
         [](const Mortgage& mortgage)
         {
-            std::cout << "[Залог] Игрок " << mortgage.playerId << ", " << mortgage.propertyName
+            std::cout << "[Залог] Игрок " << console::PlayerNumber(mortgage.playerId)
+                      << ", " << mortgage.propertyName
                       << ", выплата банка " << mortgage.payout << std::endl;
         },
     }, action);

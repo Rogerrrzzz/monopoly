@@ -1,161 +1,67 @@
 ﻿#include "property.hpp"
 
-#include "game_rule_error.hpp"
+#include "bank.hpp"
+#include "property_group.hpp"
 
 #include <array>
-#include <iostream>
-#include <limits>
-#include <utility>
 
 namespace monopoly
 {
 
-namespace
+Property::Property(std::string_view name, Money price, const PropertyGroup& group)
+    : BaseProperty{ name, price }
+    , m_group{ group }
 {
-constexpr std::array<int, Property::MAX_BUILD_LEVEL + 1> RENT_MULTIPLIERS{ 1, 2, 3, 5, 8 };
-} // namespace
-
-Property::Property()
-    : BaseProperty{}
-{
-    std::cout << "[Property] Конструктор по умолчанию" << std::endl;
 }
 
-Property::Property(std::string_view name, int price, int baseRent)
-    : BaseProperty{ name, price, baseRent }
+Money Property::GetBaseRent() const
 {
-    std::cout << "[Property] Конструктор с параметрами: " << GetName() << std::endl;
+    return Money{ Quote().Value() / 10 };
 }
 
-Property::Property(const Property& other)
-    : BaseProperty{ other }
-    , m_buildLevel{ other.m_buildLevel }
+Money Property::Rent() const
 {
-    std::cout << "[Property] Конструктор копирования: " << GetName() << std::endl;
-}
-
-Property::Property(Property&& other) noexcept
-    : BaseProperty{ std::move(other) }
-    , m_buildLevel{ other.m_buildLevel }
-{
-    other.m_buildLevel = 0;
-    std::cout << "[Property] Конструктор перемещения: " << GetName() << std::endl;
-}
-
-Property& Property::operator=(const Property& other)
-{
-    if (this == &other)
+    if (IsAvailable() || IsMortgaged())
     {
-        std::cout << "[Property] Самоприсваивание: объект сохранён" << std::endl;
-        return *this;
+        return Money{ 0 };
     }
-    BaseProperty::operator=(other);
-    m_buildLevel = other.m_buildLevel;
-    std::cout << "[Property] Присваивание копированием" << std::endl;
-    return *this;
+
+    // Двойная аренда за монополию действует только до первой постройки
+    static constexpr std::array<int, MAX_LEVEL + 1> MULTIPLIERS{ 1, 3, 5, 8, 12, 16 };
+    const int factor = m_level == 0 && m_group.IsComplete(*GetOwner()) ? 2 : MULTIPLIERS[m_level];
+    return Money{ GetBaseRent().Value() * factor };
 }
 
-Property& Property::operator=(Property&& other) noexcept
+bool Property::CanMortgage() const
 {
-    if (this == &other)
+    return m_level == 0 && BaseProperty::CanMortgage();
+}
+
+bool Property::Build(Player& player, const Bank& bank)
+{
+    if (GetOwner() != &player || !m_group.CanBuild(*this) || !bank.Collect(player, m_group.GetBuildCost()))
     {
-        return *this;
+        return false;
     }
-    BaseProperty::operator=(std::move(other));
-    m_buildLevel = other.m_buildLevel;
-    other.m_buildLevel = 0;
-    std::cout << "[Property] Присваивание перемещением" << std::endl;
-    return *this;
+    ++m_level;
+    return true;
 }
 
-Property::~Property() noexcept
+bool Property::SellLevel(Player& player, const Bank& bank)
 {
-    std::cout << "[Property] Деструктор: " << GetName() << std::endl;
-}
-
-int Property::GetBuildLevel() const
-{
-    return m_buildLevel;
-}
-
-int Property::GetBuildCost() const
-{
-    return GetPrice() / 2;
-}
-
-int Property::GetBuildRefund() const
-{
-    return GetBuildCost() / 2;
-}
-
-int Property::CalcRent() const
-{
-    if (!IsOwned() || IsMortgaged())
+    if (GetOwner() != &player || !m_group.CanSell(*this))
     {
-        return 0;
+        return false;
     }
-    const int multiplier = RENT_MULTIPLIERS[m_buildLevel];
-    if (GetBaseRent() > std::numeric_limits<int>::max() / multiplier)
-    {
-        throw GameRuleError{ "Сумма аренды участка слишком велика" };
-    }
-    return GetBaseRent() * multiplier;
-}
-
-std::string Property::Describe() const
-{
-    // Дополняем реализацию базового класса.
-    return "Участок " + BaseProperty::Describe() + ", уровень застройки " + std::to_string(m_buildLevel);
-}
-
-std::unique_ptr<BaseProperty> Property::ShallowCopy() const
-{
-    auto copy = std::make_unique<Property>(GetName(), GetPrice(), GetBaseRent());
-    CopySharedStateTo(*copy);
-    copy->m_buildLevel = m_buildLevel;
-    return copy;
-}
-
-std::unique_ptr<BaseProperty> Property::Clone() const
-{
-    return std::make_unique<Property>(*this);
-}
-
-void Property::Build()
-{
-    if (IsMortgaged())
-    {
-        throw GameRuleError{ "Нельзя строить на заложенном участке" };
-    }
-    if (m_buildLevel >= MAX_BUILD_LEVEL)
-    {
-        throw GameRuleError{ "Достигнут предел застройки участка" };
-    }
-    ++m_buildLevel;
-}
-
-void Property::SellBuilding()
-{
-    if (m_buildLevel == 0)
-    {
-        throw GameRuleError{ "На участке нет построек для продажи" };
-    }
-    --m_buildLevel;
-}
-
-void Property::Mortgage()
-{
-    if (m_buildLevel > 0)
-    {
-        throw GameRuleError{ "Нельзя заложить участок с постройкой" };
-    }
-    BaseProperty::Mortgage();
+    bank.Pay(player, m_group.GetBuildCost());
+    --m_level;
+    return true;
 }
 
 void Property::ReturnToBank()
 {
     BaseProperty::ReturnToBank();
-    m_buildLevel = 0;
+    m_level = 0;
 }
 
 } // namespace monopoly

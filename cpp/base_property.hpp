@@ -1,67 +1,39 @@
 ﻿#pragma once
 
-#include "property_info.hpp"
-
-#include <iosfwd>
-#include <memory>
-#include <string>
-#include <string_view>
+#include "base_cell.hpp"
+#include "money.hpp"
 
 namespace monopoly
 {
 
 class Player;
+class Bank;
 
-class BaseProperty
+class BaseProperty : public BaseCell
 {
-public:
-    static constexpr int BANK_OWNER_ID = -1;
-
 private:
-    inline static int m_createdCount{ 0 };
-    std::shared_ptr<PropertyInfo> m_info{};
-    int m_ownerId{ BANK_OWNER_ID };
-    bool m_isMortgaged{ false };
-
-protected:
-    BaseProperty();
-    BaseProperty(std::string_view name, int price, int baseRent);
-    BaseProperty(const BaseProperty& other);
-    BaseProperty(BaseProperty&& other) noexcept;
-    BaseProperty& operator=(const BaseProperty& other);
-    BaseProperty& operator=(BaseProperty&& other) noexcept;
-
-    [[nodiscard]] std::string Header() const;
-    void CopySharedStateTo(BaseProperty& target) const;
+    Money m_price;
+    // Игроки живут всю партию, nullptr означает свободный объект у банка
+    Player* m_owner{ nullptr };
+    bool m_mortgaged{ false };
 
 public:
-    virtual ~BaseProperty() noexcept;
-    [[nodiscard]] std::string_view GetName() const;
-    [[nodiscard]] int GetPrice() const;
-    [[nodiscard]] int GetBaseRent() const;
-    [[nodiscard]] int GetOwnerId() const;
-    [[nodiscard]] bool IsOwned() const;
-    [[nodiscard]] bool IsMortgaged() const;
-    [[nodiscard]] int GetMortgageValue() const;
-    [[nodiscard]] int GetRedeemCost() const;
+    BaseProperty(std::string_view name, Money price);
 
-    void Rename(std::string_view name);
-    void SetBaseRent(int baseRent);
-    void AssignOwner(int playerId);
-    virtual void Mortgage();
-    void Redeem();
+    [[nodiscard]] Money Quote() const { return m_price; }
+    [[nodiscard]] Player* GetOwner() const { return m_owner; }
+    [[nodiscard]] bool IsAvailable() const { return m_owner == nullptr; }
+    [[nodiscard]] bool IsMortgaged() const { return m_mortgaged; }
+    [[nodiscard]] Money GetMortgageValue() const;
+    [[nodiscard]] Money GetRedeemCost() const;
+
+    void OnLand(Game& game) override;
+    [[nodiscard]] virtual Money Rent() const = 0;
+    [[nodiscard]] bool Buy(Player& buyer, const Bank& bank);
+    [[nodiscard]] virtual bool CanMortgage() const;
+    [[nodiscard]] bool Mortgage(Player& player, const Bank& bank);
+    [[nodiscard]] bool Redeem(Player& player, const Bank& bank);
     virtual void ReturnToBank();
-
-    [[nodiscard]] virtual int CalcRent() const = 0;
-    [[nodiscard]] virtual std::string Describe() const;
-    [[nodiscard]] virtual std::unique_ptr<BaseProperty> ShallowCopy() const = 0;
-    [[nodiscard]] virtual std::unique_ptr<BaseProperty> Clone() const = 0;
-
-    void PrintInfo() const;
-    void ShowTo(const Player& player) const;
-    [[nodiscard]] static int GetCreatedCount();
 };
-
-std::ostream& operator<<(std::ostream& out, const BaseProperty& property);
 
 } // namespace monopoly

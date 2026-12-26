@@ -14,6 +14,11 @@ private:
 public:
     explicit Money(long long amount);
 
+    [[nodiscard]] long long Value() const
+    {
+        return m_amount;
+    }
+
     [[nodiscard]] bool operator==(const Money& other) const = default;
     [[nodiscard]] auto operator<=>(const Money& other) const = default;
     Money& operator+=(const Money& other);
